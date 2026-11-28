@@ -1,11 +1,20 @@
-# Builds ClickHound.exe from source and publishes a GitHub release
-# whenever a version tag (v1.2.0, etc.) is pushed.
-# Release notes come from .github/release-notes/<tag>.md
+# Builds ClickHound.exe from source and publishes a GitHub release.
+# Run it from the Actions tab ("Run workflow", enter a version like v1.1.0),
+# or push a version tag. Release notes come from .github/release-notes/<tag>.md
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to release (e.g. v1.1.0)"
+        required: true
+        default: "v1.1.0"
   push:
     tags: ["v*"]
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -19,6 +28,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
+      - name: Check release notes exist
+        run: test -f ".github/release-notes/${TAG}.md" || { echo "Missing .github/release-notes/${TAG}.md"; exit 1; }
 
       - name: Test
         run: go test ./...
@@ -34,8 +46,10 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          name: ClickHound ${{ github.ref_name }}
-          body_path: .github/release-notes/${{ github.ref_name }}.md
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: ClickHound ${{ env.TAG }}
+          body_path: .github/release-notes/${{ env.TAG }}.md
           files: |
             ClickHound.exe
             SHA256SUMS.txt
